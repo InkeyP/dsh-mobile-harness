@@ -8,7 +8,7 @@
  *   POST /api/dsh-mobile-harness.toggle    -> { enabled: boolean }
  *   POST /api/dsh-mobile-harness.password  -> { password?: string } (rotate)
  */
-import { RemoteService, PLUGIN_VERSION } from './service.js'
+import { RemoteService, PLUGIN_VERSION, INTERNAL_UPSTREAM_COOKIE } from './service.js'
 import { createPhoneTool } from './phone-tool.js'
 import { contentDisposition } from './files.js'
 import { Readable } from 'node:stream'
@@ -54,6 +54,25 @@ function readDeviceCookie(request) {
     return value.length >= 6 ? value : null
   }
   return null
+}
+
+function hasCookieNamed(rawCookie, targetName) {
+  if (!rawCookie) return false
+  for (const part of rawCookie.split(';')) {
+    const at = part.indexOf('=')
+    if (at !== -1 && part.slice(0, at).trim() === targetName) return true
+  }
+  return false
+}
+
+function isProxiedClientRequest(request) {
+  if (request.headers.get('x-dsh-panel-view') === 'client') return true
+  return hasCookieNamed(request.headers.get('cookie'), INTERNAL_UPSTREAM_COOKIE)
+}
+
+function rejectIfRemote(request) {
+  if (!isProxiedClientRequest(request)) return null
+  return json({ ok: false, error: '这个设置要在电脑本机的面板上改。' }, 403)
 }
 
 function json(value, status = 200) {
@@ -125,8 +144,9 @@ export function apply(ctx) {
         fetch: async (request) => {
           if (!service) return json(idleSnapshot('远程服务尚未初始化'))
           const snapshot = service.snapshot()
-          // The gateway marks every forwarded request; the owner's own window never goes through it.
-          snapshot.view = request.headers.get('x-dsh-panel-view') === 'client' ? 'client' : 'host'
+          // The gateway marks every forwarded request and carries the internal upstream cookie; the
+          // owner's own window has neither.
+          snapshot.view = isProxiedClientRequest(request) ? 'client' : 'host'
           // Which device is asking, and the layout it picked for itself (null = default).
           snapshot.deviceId = readDeviceCookie(request)
           snapshot.deviceUiMode = service.deviceUiMode(snapshot.deviceId)
@@ -143,6 +163,8 @@ export function apply(ctx) {
         methods: ['POST'],
         requestBody: 'buffered',
         fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json(idleSnapshot('远程服务尚未初始化'), 503)
           let body
           try {
@@ -176,6 +198,8 @@ export function apply(ctx) {
         methods: ['POST'],
         requestBody: 'buffered',
         fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json(idleSnapshot('远程服务尚未初始化'), 503)
           let body = {}
           try {
@@ -205,6 +229,8 @@ export function apply(ctx) {
         methods: ['POST'],
         requestBody: 'buffered',
         fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json(idleSnapshot('远程服务尚未初始化'), 503)
           let body = {}
           try {
@@ -236,6 +262,8 @@ export function apply(ctx) {
         methods: ['POST'],
         requestBody: 'buffered',
         fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json(idleSnapshot('远程服务尚未初始化'), 503)
           let body = {}
           try {
@@ -270,7 +298,7 @@ export function apply(ctx) {
           }
           // A remote phone may only change its own layout; the owner's window may set the
           // default or target one device by id. Two phones can therefore use different modes.
-          const clientView = request.headers.get('x-dsh-panel-view') === 'client'
+          const clientView = isProxiedClientRequest(request)
           const asked = typeof body?.deviceId === 'string' && body.deviceId.length > 0 ? body.deviceId : null
           const deviceId = clientView ? readDeviceCookie(request) : asked
           if (clientView && !deviceId) {
@@ -411,6 +439,8 @@ export function apply(ctx) {
         methods: ['POST'],
         requestBody: 'buffered',
         fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json({ error: '远程服务尚未初始化' }, 503)
           let body = {}
           try {
@@ -436,7 +466,9 @@ export function apply(ctx) {
         path: FILE_POOL_PICK_PATH,
         methods: ['POST'],
         requestBody: 'buffered',
-        fetch: async () => {
+        fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json({ error: '远程服务尚未初始化' }, 503)
           try {
             const result = await service.pickFilePoolDir()
@@ -477,6 +509,8 @@ export function apply(ctx) {
         methods: ['POST'],
         requestBody: 'buffered',
         fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json(idleSnapshot('远程服务尚未初始化'), 503)
           let body = {}
           try {
@@ -500,7 +534,9 @@ export function apply(ctx) {
         path: RESET_PATH,
         methods: ['POST'],
         requestBody: 'buffered',
-        fetch: async () => {
+        fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json(idleSnapshot('远程服务尚未初始化'), 503)
           try {
             return json(service.resetDevices())
@@ -519,6 +555,8 @@ export function apply(ctx) {
         methods: ['POST'],
         requestBody: 'buffered',
         fetch: async (request) => {
+          const denied = rejectIfRemote(request)
+          if (denied) return denied
           if (!service) return json(idleSnapshot('远程服务尚未初始化'), 503)
           let body = {}
           try {

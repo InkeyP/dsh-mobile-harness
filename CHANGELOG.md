@@ -1,5 +1,14 @@
 # 更新记录
 
+## 1.3.0 — 2026-12-11
+**适配 DSH Desktop 0.2.3-alpha.4+**
+- **宿主内部鉴权适配**：DSH 0.2.3+ 移除了 `connection.authenticatedUrl`，改用 `connection.createPeer({ principal: { kind: 'owner' } })` + `connection.authentication.register(...)` 签发回环网关专用的内部会话 Cookie（`dsh-mh-upstream`），同时保留旧版 `authenticatedUrl` 回退。
+- **Cordis 4 服务隔离兼容**：通过 `ctx.get('connection.authentication')` 等安全方式读取未直接注入的宿主服务，并改进一键自检的 `upstream-auth` 校验项。
+- **代理请求源策略与静态缓存修复**：转发上游时剥离 `sec-fetch-site` / `sec-fetch-mode` / `sec-fetch-dest`，避免扫码或外链进入触发 403；WebSocket 升级透传首包 `head` 字节并在 401/403 时强制刷新内部 Peer 凭证；仅对带 `rev=` 或上游显式 `immutable` 的 `/plugins/` 资产缓存为 `immutable`，保留 `/plugins/<pkg>/assets/*` 的 `ETag` + `no-cache` 策略。
+- **远程端防误改加固**：宿主端接口同时识别 `x-dsh-panel-view: client` 与内部网关 Cookie，对所有仅限本机的 POST 路由直接返回 403。
+- **原生响应式抽屉兼容（及旧壳 Issue #1 修复）**：检测到 DSH 0.2.3+ 原生响应式侧栏抽屉（`[data-sidebar-drawer]` / `[data-sidebar-mask]` / `[data-shell-leading]`）时自动退让，不隐藏侧栏、不重复注入浮动按钮或状态条；同时在旧壳回退模式修复抽屉/右侧栏 `z-index` 覆盖与定时器防抖问题。
+- **客户端模块清单更新**：`dsh.client` 移除 `immediately: true`，显式声明注入 `@deepseek-ai/dsh-client-ui-layout` 与 `@deepseek-ai/dsh-client-ui-sidebar`。
+
 ## 1.2.0 — 2026-11-04
 **新的连接支持方式**
 - 现已支持虚拟组网功能！皎月连也可以畅快的使用插件了！

@@ -1,18 +1,18 @@
 {
   "name": "dsh-mobile-harness",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "description": "DSH Mobile Harness — bring your desktop DeepSeek Harness session to your phone: native Android app, QR pairing, LAN / virtual-network entry, device admission control.",
   "license": "MIT",
   "author": "afeack (https://github.com/afeack)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/afeack/dsh-mobile-harness.git",
+    "url": "git+https://github.com/InkeyP/dsh-mobile-harness.git",
     "directory": "plugins/dsh-mobile-harness"
   },
-  "homepage": "https://github.com/afeack/dsh-mobile-harness#readme",
+  "homepage": "https://github.com/InkeyP/dsh-mobile-harness#readme",
   "bugs": {
-    "url": "https://github.com/afeack/dsh-mobile-harness/issues"
+    "url": "https://github.com/InkeyP/dsh-mobile-harness/issues"
   },
   "keywords": [
     "deepseek-harness",
@@ -52,7 +52,10 @@
     },
     "client": {
       "platform": "web",
-      "immediately": true
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
     }
   }
 }

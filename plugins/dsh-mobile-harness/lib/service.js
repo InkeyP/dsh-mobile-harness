@@ -19,10 +19,61 @@ import { collectLanAddresses, pickLanAddress } from './lan.js'
 import { listPool, saveUpload, openFile, removeFile, ensurePool, MAX_UPLOAD_BYTES, POOL_DIR } from './files.js'
 import { pickFolder, hasNativePicker } from './picker.js'
 import { createServer } from 'node:net'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 
 /** @typedef {'disabled'|'starting'|'enabled'|'stopping'|'error'} RemotePhase */
+
+export const INTERNAL_UPSTREAM_COOKIE = 'dsh-mh-upstream'
+
+/**
+ * Cordis 4 refuses reads of sibling services a fiber did not declare in `inject`.
+ * Read directly when allowed, then fall back to `ctx.get(serviceName)`.
+ */
+function readService(ctx, target, prop, serviceName = prop) {
+  try {
+    const direct = target?.[prop]
+    if (direct !== undefined) return direct
+  } catch {
+    /* Cordis 4 strict service isolation */
+  }
+  try {
+    return typeof ctx?.get === 'function' ? ctx.get(serviceName) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function readCookieFromHeaders(headers, name) {
+  if (!headers) return undefined
+  const raw = headers instanceof Headers
+    ? headers.get('cookie')
+    : (Array.isArray(headers.cookie) ? headers.cookie.join('; ') : headers.cookie)
+  if (typeof raw !== 'string' || raw.length === 0) return undefined
+  let found
+  for (const segment of raw.split(';')) {
+    const equals = segment.indexOf('=')
+    if (equals < 0 || segment.slice(0, equals).trim() !== name) continue
+    if (found !== undefined) return undefined
+    found = segment.slice(equals + 1).trim()
+  }
+  return found
+}
+
+function secretsMatch(actual, expectedBuf) {
+  if (typeof actual !== 'string' || !expectedBuf) return false
+  const actualBuf = Buffer.from(actual, 'ascii')
+  return actualBuf.length === expectedBuf.length && timingSafeEqual(actualBuf, expectedBuf)
+}
+
+function isLoopbackAddress(address) {
+  if (!address) return true
+  if (address === '::1') return true
+  const ipv4 = address.startsWith('::ffff:') ? address.slice(7) : address
+  const parts = ipv4.split('.')
+  return parts.length === 4 && parts[0] === '127' && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)
+}
 
 /** Plugin version for the diagnostics bundle; a broken/unreadable package.json is not fatal. */
 export const PLUGIN_VERSION = (() => {
@@ -77,6 +128,7 @@ export class RemoteService {
     this.busy = null
     // npm's answer about the newest release; cached for hours so the panel cannot hammer the registry.
     this.updateCache = null
+    this.upstreamAuth = null
     if (!this.state.secret) {
       this.state.secret = randomSecret()
       saveState(this.state)
@@ -102,7 +154,7 @@ export class RemoteService {
     this.proxy = new GatewayProxy({
       upstreamHost: '127.0.0.1',
       upstreamPort: 0,
-      getDshCookie: () => this.resolveDshCookie(),
+      getDshCookie: (force) => this.resolveDshCookie(force),
       getUiMode: () => this.state.uiMode,
       // Per-device override (a phone that picked its own layout); null falls back to getUiMode.
       getDeviceUiMode: (deviceId) => this.deviceUiMode(deviceId),
@@ -235,7 +287,8 @@ export class RemoteService {
 
   log(message) {
     try {
-      if (typeof this.ctx.logger?.info === 'function') this.ctx.logger.info(`dsh-mobile-harness: ${message}`)
+      const logger = readService(this.ctx, this.ctx, 'logger')
+      if (typeof logger?.info === 'function') logger.info(`dsh-mobile-harness: ${message}`)
       else console.log(`dsh-mobile-harness: ${message}`)
     } catch {
       /* logging must never fail a transition */
@@ -244,7 +297,8 @@ export class RemoteService {
 
   warn(message) {
     try {
-      if (typeof this.ctx.logger?.warn === 'function') this.ctx.logger.warn(`dsh-mobile-harness: ${message}`)
+      const logger = readService(this.ctx, this.ctx, 'logger')
+      if (typeof logger?.warn === 'function') logger.warn(`dsh-mobile-harness: ${message}`)
       else console.warn(`dsh-mobile-harness: ${message}`)
     } catch {
       /* ignore */
@@ -263,25 +317,80 @@ export class RemoteService {
 
   webPort() {
     try {
-      return this.ctx.webServer.port
+      return readService(this.ctx, this.ctx, 'webServer')?.port ?? null
     } catch {
       return null
     }
   }
 
-  /** Resolve DSH's own owner cookie by exchanging this process's launch token. */
-  async resolveDshCookie() {
+  disposeUpstreamAuth() {
+    const current = this.upstreamAuth
+    this.upstreamAuth = null
+    if (!current) return
+    try {
+      current.dispose()
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /**
+   * Resolve DSH's own owner cookie. DSH 0.2.3+ exposes ConnectionAuthentication + createPeer
+   * instead of authenticatedUrl; older DSH builds keep the launch-token redirect exchange.
+   */
+  async resolveDshCookie(force = false) {
     const port = this.webPort()
     if (!port) throw new Error('宿主 Web 服务尚未就绪')
-    const base = `http://127.0.0.1:${port}/`
-    const tokenUrl = this.ctx.connection.authenticatedUrl(base)
-    const response = await fetch(tokenUrl, { redirect: 'manual' })
-    const setCookie = response.headers.get('set-cookie')
-    await response.body?.cancel?.()
-    if (response.status !== 303 || !setCookie) {
-      throw new Error(`无法获取 DSH 会话（HTTP ${response.status}）`)
+    const connection = readService(this.ctx, this.ctx, 'connection')
+    const authentication = readService(this.ctx, connection, 'authentication', 'connection.authentication')
+
+    if (typeof connection?.createPeer === 'function' && typeof authentication?.register === 'function') {
+      if (!force && this.upstreamAuth && !this.upstreamAuth.disposed && !this.upstreamAuth.peer?.signal?.aborted) {
+        return this.upstreamAuth.cookie
+      }
+      this.disposeUpstreamAuth()
+      const secret = randomBytes(32).toString('base64url')
+      const expected = Buffer.from(secret, 'ascii')
+      const cookie = `${INTERNAL_UPSTREAM_COOKIE}=${secret}`
+      const peer = connection.createPeer({ principal: { kind: 'owner' } })
+      let disposed = false
+      const withdraw = authentication.register({
+        authenticate(request) {
+          if (disposed || peer.signal?.aborted) return undefined
+          if (request.socket?.remoteAddress && !isLoopbackAddress(request.socket.remoteAddress)) return undefined
+          const token = readCookieFromHeaders(request.headers, INTERNAL_UPSTREAM_COOKIE)
+          return token !== undefined && secretsMatch(token, expected) ? peer : undefined
+        }
+      })
+      this.upstreamAuth = {
+        cookie,
+        peer,
+        get disposed() {
+          return disposed
+        },
+        dispose() {
+          if (disposed) return
+          disposed = true
+          Promise.resolve(withdraw?.()).catch(() => {})
+          Promise.resolve(peer.dispose?.()).catch(() => {})
+        }
+      }
+      return cookie
     }
-    return setCookie.split(';')[0].trim()
+
+    if (typeof connection?.authenticatedUrl === 'function') {
+      const base = `http://127.0.0.1:${port}/`
+      const tokenUrl = connection.authenticatedUrl(base)
+      const response = await fetch(tokenUrl, { redirect: 'manual' })
+      const setCookie = response.headers.get('set-cookie')
+      await response.body?.cancel?.()
+      if ((response.status !== 302 && response.status !== 303) || !setCookie) {
+        throw new Error(`无法获取 DSH 会话（HTTP ${response.status}）`)
+      }
+      return setCookie.split(';')[0].trim()
+    }
+
+    throw new Error('无法获取 DSH 宿主会话：当前 DSH 版本既未提供 connection.authentication/createPeer，也未提供 authenticatedUrl')
   }
 
   /**
@@ -678,7 +787,7 @@ export class RemoteService {
   }
 
   /** GET a URL and report only the status code (0 = no answer). Used by the self-check. */
-  probeUrl(rawUrl, timeoutMs = 5000) {
+  probeUrl(rawUrl, timeoutMs = 5000, extraHeaders = null) {
     return new Promise((resolve) => {
       let target
       try {
@@ -696,7 +805,11 @@ export class RemoteService {
           method: 'GET',
           timeout: timeoutMs,
           rejectUnauthorized: false,
-          headers: { 'user-agent': 'dsh-mobile-harness-selfcheck', 'accept-encoding': 'identity' }
+          headers: {
+            'user-agent': 'dsh-mobile-harness-selfcheck',
+            'accept-encoding': 'identity',
+            ...(extraHeaders && typeof extraHeaders === 'object' ? extraHeaders : {})
+          }
         },
         (res) => {
           res.resume()
@@ -740,6 +853,21 @@ export class RemoteService {
       const hit = await this.probeUrl('http://127.0.0.1:' + upstream + '/', 2500)
       if (hit.code) add('upstream', 'DSH 本体', 'ok', '127.0.0.1:' + upstream + ' 在跑（HTTP ' + hit.code + '）', null)
       else add('upstream', 'DSH 本体', 'fail', '127.0.0.1:' + upstream + ' 没有响应（' + hit.error + '）', 'DSH 本身没起来')
+
+      if (this.phase === 'enabled' && this.proxy.dshCookie) {
+        const authHit = await this.probeUrl('http://127.0.0.1:' + upstream + '/', 2500, { cookie: this.proxy.dshCookie })
+        if (authHit.code === 200) {
+          add('upstream-auth', '宿主内部鉴权', 'ok', '内部会话凭证有效（HTTP 200）', null)
+        } else {
+          add(
+            'upstream-auth',
+            '宿主内部鉴权',
+            'fail',
+            '内部会话校验未通过（' + (authHit.code ? 'HTTP ' + authHit.code : authHit.error) + '）',
+            '关掉总开关再重新打开，刷新内部 Peer 凭证'
+          )
+        }
+      }
     }
 
     if (this.state.tunnel === 'external') {
@@ -1308,6 +1436,7 @@ export class RemoteService {
     } catch (error) {
       this.warn(`gateway stop failed: ${String(error)}`)
     }
+    this.disposeUpstreamAuth()
     if (this.tailscale.exe) {
       try {
         await stopServe80(this.tailscale.exe)
@@ -1365,6 +1494,7 @@ export class RemoteService {
   async dispose() {
     if (this.startupTimer) clearTimeout(this.startupTimer)
     await this.safeStopEverything()
+    this.disposeUpstreamAuth()
   }
 }
 

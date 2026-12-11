@@ -59,6 +59,6 @@ if (dryRun) {
 writeFileSync(pkgPath, next)
 console.log("\n已写入 " + pkgPath)
 console.log("接下来：")
-console.log("  1. cd \"" + profileDir + "\" && pnpm install")
+console.log("  1. dsh plugin --profile " + profile + " install  （或 cd \"" + profileDir + "\" && pnpm install）")
 console.log("  2. 重启 DeepSeek Harness（退出托盘图标后重新打开）")
 console.log("  3. 打开 DSH → 会话侧栏「远程」→ 远程访问开关")

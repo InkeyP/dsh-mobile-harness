@@ -2194,23 +2194,27 @@ globalThis.__ModuleLoader__.load({
     const MOBILE_CSS = `
 html[data-dru-mobile], html[data-dru-mobile] body{overscroll-behavior-y:contain}
 html[data-dru-mobile] body{-webkit-tap-highlight-color:transparent}
-/* The rail costs 56 px of chat width on a phone; hide it and use the floating logo. */
-html[data-dru-mobile] [class*="_frame"][style*="grid-template-columns"]{grid-template-columns:0px minmax(0px,1fr) 0px!important}
-html[data-dru-mobile] [class*="_sidebarCol"]{display:none}
-html[data-dru-mobile] [class*="_centerCol"]{grid-column:2!important}
-html[data-dru-mobile] [class*="_rightbarCol"]{grid-column:3!important}
-html[data-dru-mobile] [class*="_headerLeading"]{margin-left:38px!important}
+/* In DSH 0.2.3+ native responsive shell, never show legacy mobile skin controls. */
+html[data-dru-mobile][data-dru-native-shell] .dru-mobile-launcher,
+html[data-dru-mobile][data-dru-native-shell] .dru-mobile-status{display:none!important}
+/* The rail costs 56 px of chat width on a phone (legacy pre-0.2.3 shell only); hide it and use the floating logo. */
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_frame"][style*="grid-template-columns"]{grid-template-columns:0px minmax(0px,1fr) 0px!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_sidebarCol"]{display:none}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_centerCol"]{grid-column:2!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_rightbarCol"]{grid-column:3!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_headerLeading"]{margin-left:38px!important}
 /* The chat header's status chips (mode / subagents / jobs) squeeze the title; hide the
-   original row and mirror it into our own strip below the tabs. */
-html[data-dru-mobile] [class*="_centerCol"] [class*="_headerActions"]{display:none!important}
-html[data-dru-mobile] .dru-mobile-status{position:absolute;right:12px;bottom:4px;height:27px;display:flex;align-items:center;gap:4px;max-width:calc(100% - 160px);overflow:hidden;font-size:10.5px;line-height:20px;color:var(--dsw-alias-label-tertiary,#adb2b8);pointer-events:none;z-index:6}
-html[data-dru-mobile] .dru-mobile-status:empty{display:none}
-html[data-dru-mobile] .dru-mobile-status-chip{pointer-events:auto;position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;height:24px;gap:3px;padding:0 9px;border-radius:999px;border:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.22));background:color-mix(in srgb, var(--dsw-alias-bg-layer-2) 72%, transparent);white-space:nowrap;color:var(--dsw-alias-label-secondary,#cfd3d6);touch-action:manipulation}
-html[data-dru-mobile] .dru-mobile-status-chip.is-dropdown{cursor:pointer;transition:transform .12s ease,background .12s ease}.dru-mobile-status-chip.is-dropdown:active{transform:scale(.96);background:var(--dsw-alias-interactive-bg-hover)}
-html[data-dru-mobile] .dru-mobile-status-caret{font-size:7px;line-height:1;opacity:.65;transform:translateY(.5px)}
-html[data-dru-mobile] .dru-mobile-status-pop{position:fixed;z-index:200;max-width:260px;padding:10px 12px;border-radius:10px;border:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.28));background:var(--dsw-alias-bg-layer-3,#353638);color:var(--dsw-alias-label-primary,#e8eaee);box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:1.5}
-html[data-dru-mobile] .dru-mobile-status-pop b{font-weight:600}
-html[data-dru-mobile] .dru-mobile-status-pop span{color:var(--dsw-alias-label-secondary,#adb2b8);font-size:11px;line-height:1.6}
+   original row and mirror it into our own strip below the tabs (legacy shell only). */
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_centerCol"] [class*="_headerActions"]{display:none!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status{position:absolute;right:12px;bottom:4px;height:27px;display:flex;align-items:center;gap:4px;max-width:calc(100% - 160px);overflow:hidden;font-size:10.5px;line-height:20px;color:var(--dsw-alias-label-tertiary,#adb2b8);pointer-events:none;z-index:6}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status:empty{display:none}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status-chip{pointer-events:auto;position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;height:24px;gap:3px;padding:0 9px;border-radius:999px;border:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.22));background:color-mix(in srgb, var(--dsw-alias-bg-layer-2) 72%, transparent);white-space:nowrap;color:var(--dsw-alias-label-secondary,#cfd3d6);touch-action:manipulation}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status-chip.is-dropdown{cursor:pointer;transition:transform .12s ease,background .12s ease}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status-chip.is-dropdown:active{transform:scale(.96);background:var(--dsw-alias-interactive-bg-hover)}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status-caret{font-size:7px;line-height:1;opacity:.65;transform:translateY(.5px)}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status-pop{position:fixed;z-index:200;max-width:260px;padding:10px 12px;border-radius:10px;border:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.28));background:var(--dsw-alias-bg-layer-3,#353638);color:var(--dsw-alias-label-primary,#e8eaee);box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:1.5}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status-pop b{font-weight:600}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-status-pop span{color:var(--dsw-alias-label-secondary,#adb2b8);font-size:11px;line-height:1.6}
 /* While the soft keyboard is open the whale mascot would cover the composer / send button. */
 html[data-dru-mobile].dru-keyboard-open .dshwv-root{display:none!important}
 /* Session rows: keep the trailing "..." menu visible (there is no hover on a phone) and make the
@@ -2233,31 +2237,31 @@ html[data-dru-mobile] [role="dialog"]:has(> nav) > nav [class*="_navList"]{flex-
 html[data-dru-mobile] [role="dialog"]:has(> nav) > nav [class*="_navCell"]{flex:none!important;width:auto!important;white-space:nowrap!important}
 html[data-dru-mobile] [role="dialog"]:has(> nav) > div:not(nav){flex:1 1 auto!important;width:100%!important;max-width:100vw!important;box-sizing:border-box!important;min-width:0!important;min-height:0!important;overflow:auto!important;padding:12px 14px 20px!important}
 /* Momentary off-screen anchor so the shell's own dropdown positions under our chip. */
-html[data-dru-mobile] [class*="_headerActions"].dru-status-probe{display:flex!important;position:fixed!important;opacity:0!important;pointer-events:none!important;z-index:-1;width:auto!important;max-width:none!important;grid-row:auto!important;grid-column:auto!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_headerActions"].dru-status-probe{display:flex!important;position:fixed!important;opacity:0!important;pointer-events:none!important;z-index:-1;width:auto!important;max-width:none!important;grid-row:auto!important;grid-column:auto!important}
 /* Subagent / background-job dropdowns: on a phone they were floating mid-content because
    their anchor is the hidden header pill. Turn them into a solid sheet right under the header. */
-html[data-dru-mobile] [class*="rezYhW_menu"],
-html[data-dru-mobile] [class*="Ag-ohG_menu"]{position:fixed!important;left:12px!important;right:12px!important;top:84px!important;width:auto!important;min-width:0!important;max-width:none!important;max-height:min(62vh,460px)!important;overflow:auto!important;z-index:120!important;border:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.25))!important;border-radius:14px!important;background:var(--dsw-alias-bg-layer-1,#fff)!important;box-shadow:0 16px 48px rgba(0,0,0,.35)!important}
-html[data-dru-mobile] [class*="rezYhW_menuBody"],
-html[data-dru-mobile] [class*="Ag-ohG_menuBody"]{max-height:none!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="rezYhW_menu"],
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="Ag-ohG_menu"]{position:fixed!important;left:12px!important;right:12px!important;top:84px!important;width:auto!important;min-width:0!important;max-width:none!important;max-height:min(62vh,460px)!important;overflow:auto!important;z-index:120!important;border:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.25))!important;border-radius:14px!important;background:var(--dsw-alias-bg-layer-1,#fff)!important;box-shadow:0 16px 48px rgba(0,0,0,.35)!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="rezYhW_menuBody"],
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="Ag-ohG_menuBody"]{max-height:none!important}
 /* The "用资源管理器打开" split button overlaps the other header utilities on a phone. */
-html[data-dru-mobile] [aria-label*="资源管理器"]{display:none!important}
-html[data-dru-mobile] [class*="_headerUtilities"] > * > *:first-child{display:none!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) [aria-label*="资源管理器"]{display:none!important}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_headerUtilities"] > * > *:first-child{display:none!important}
 /* Top bar polish: opaque enough that nested popovers keep their own blur, softer chrome. */
-html[data-dru-mobile] [class*="_centerCol"] [class*="_header"]{position:relative;background:color-mix(in srgb, var(--dsw-alias-bg-layer-1) 94%, transparent);border-bottom:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.18));box-shadow:0 1px 0 rgba(0,0,0,.18)}
-html[data-dru-mobile] [class*="_centerCol"] [class*="_titleRow"]{gap:8px}
-html[data-dru-mobile] [class*="_centerCol"] [class*="_headerUtilities"]{gap:2px}
-html[data-dru-mobile] [class*="_centerCol"] [class*="_tabs"]{padding-inline:4px}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_centerCol"] [class*="_header"]{position:relative;background:color-mix(in srgb, var(--dsw-alias-bg-layer-1) 94%, transparent);border-bottom:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.18));box-shadow:0 1px 0 rgba(0,0,0,.18)}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_centerCol"] [class*="_titleRow"]{gap:8px}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_centerCol"] [class*="_headerUtilities"]{gap:2px}
+html[data-dru-mobile]:not([data-dru-native-shell]) [class*="_centerCol"] [class*="_tabs"]{padding-inline:4px}
 /* Popovers rendered inside the phone header: force a solid surface so text never bleeds. */
-html[data-dru-mobile] [role="menu"]{background:var(--dsw-alias-bg-layer-3,#353638)!important}
-html[data-dru-mobile].dru-drawer-open [class*="_sidebarCol"]{display:block!important;position:fixed!important;left:0;top:0;bottom:0;width:min(88vw,320px)!important;z-index:70;background:var(--dsw-alias-bg-layer-1);border-right:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.22));box-shadow:0 0 60px rgba(0,0,0,.55)}
-html[data-dru-mobile].dru-right-open [class*="_rightbarCol"]{position:fixed!important;left:0;top:0;bottom:0;width:100vw!important;max-width:none;z-index:71;background:var(--dsw-alias-bg-layer-1);border:0}
+html[data-dru-mobile]:not([data-dru-native-shell]) [role="menu"]{background:var(--dsw-alias-bg-layer-3,#353638)!important}
+html[data-dru-mobile]:not([data-dru-native-shell]).dru-drawer-open [class*="_sidebarCol"]{display:block!important;position:fixed!important;left:0;top:0;bottom:0;width:min(88vw,320px)!important;z-index:70!important;background:var(--dsw-alias-bg-layer-1);border-right:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.22));box-shadow:0 0 60px rgba(0,0,0,.55)}
+html[data-dru-mobile]:not([data-dru-native-shell]).dru-right-open [class*="_rightbarCol"]{position:fixed!important;left:0;top:0;bottom:0;width:100vw!important;max-width:none;z-index:71!important;background:var(--dsw-alias-bg-layer-1);border:0}
 .dru-mobile-backdrop{position:fixed;inset:0;z-index:69;background:rgba(0,0,0,.5);backdrop-filter:blur(1.5px);animation:dru-mobile-fade .16s ease-out}
 @keyframes dru-mobile-fade{from{opacity:0}to{opacity:1}}
-html[data-dru-mobile] .dru-mobile-launcher{position:fixed;left:8px;top:8px;width:34px;height:34px;padding:0;z-index:68;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.28));background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-shadow-lv2,0 4px 12px rgba(0,0,0,.25));cursor:pointer}
-html[data-dru-mobile] .dru-mobile-launcher img{width:20px;height:20px;display:block}
-html[data-dru-mobile] .dru-mobile-launcher:active{transform:scale(.94)}
-html[data-dru-mobile].dru-drawer-open .dru-mobile-launcher,html[data-dru-mobile].dru-right-open .dru-mobile-launcher{display:none}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-launcher{position:fixed;left:8px;top:8px;width:34px;height:34px;padding:0;z-index:68;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid var(--dsw-alias-line-1,rgba(128,128,128,.28));background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-shadow-lv2,0 4px 12px rgba(0,0,0,.25));cursor:pointer}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-launcher img{width:20px;height:20px;display:block}
+html[data-dru-mobile]:not([data-dru-native-shell]) .dru-mobile-launcher:active{transform:scale(.94)}
+html[data-dru-mobile]:not([data-dru-native-shell]).dru-drawer-open .dru-mobile-launcher,html[data-dru-mobile]:not([data-dru-native-shell]).dru-right-open .dru-mobile-launcher{display:none}
 /* iOS zooms the whole page when a focused field is under 16px, and that zoom is one more way to
    end up with a control the user cannot tap. Keep the composer and every text field at 16px. */
 html[data-dru-mobile] textarea,html[data-dru-mobile] input:not([type="checkbox"]):not([type="radio"]){font-size:16px!important}
@@ -2414,7 +2418,12 @@ html[data-dru-mobile] textarea,html[data-dru-mobile] input:not([type="checkbox"]
         clickLabel('打开侧边栏')
       })
       document.body.appendChild(launcher)
+      let closeTimer = null
       const closePanels = () => {
+        if (closeTimer) {
+          clearTimeout(closeTimer)
+          closeTimer = null
+        }
         if (root.classList.contains('dru-drawer-open')) {
           clickLabel('收起侧边栏')
           root.classList.remove('dru-drawer-open')
@@ -2548,7 +2557,25 @@ html[data-dru-mobile] textarea,html[data-dru-mobile] input:not([type="checkbox"]
         renderStatusItems()
       }
 
+      const hasNativeDrawer = () => Boolean(document.querySelector('[data-sidebar-drawer], [data-sidebar-mask], [data-shell-leading]'))
+
       const sync = () => {
+        const nativeShell = hasNativeDrawer()
+        if (nativeShell) root.setAttribute('data-dru-native-shell', '')
+        else root.removeAttribute('data-dru-native-shell')
+        if (nativeShell) {
+          root.classList.remove('dru-drawer-open', 'dru-right-open')
+          ensureBackdrop(false)
+          if (statusBar.parentElement) statusBar.remove()
+          if (statusWatch) {
+            statusWatch.disconnect()
+            statusWatch = null
+            watchedActions = null
+            statusKey = ''
+          }
+          closeModePopover()
+          return
+        }
         // Read the shell's own inline grid template instead of measured widths: our CSS
         // forces the columns to 0 while open, so measuring them would feed back forever.
         const frame = document.querySelector('[class*="_frame"][style*="grid-template-columns"]')
@@ -2581,18 +2608,25 @@ html[data-dru-mobile] textarea,html[data-dru-mobile] input:not([type="checkbox"]
       const titleWatch = titleNode
         ? new MutationObserver(() => {
             showPetWhale()
-            if (root.classList.contains('dru-drawer-open')) setTimeout(closePanels, 220)
+            if (!hasNativeDrawer() && root.classList.contains('dru-drawer-open')) {
+              if (closeTimer) clearTimeout(closeTimer)
+              closeTimer = setTimeout(() => {
+                closeTimer = null
+                closePanels()
+              }, 120)
+            }
           })
         : null
       if (titleNode && titleWatch) titleWatch.observe(titleNode, { childList: true, characterData: true, subtree: true })
 
       const onSidebarClick = (event) => {
+        if (hasNativeDrawer()) return
         const target = event.target
         if (!target || !target.closest || !target.closest('[class*="_sidebarCol"]')) return
         setTimeout(() => {
           // If the frame still reports the drawer open after the click settled, leave it:
           // the title observer handles real session switches.
-          sync()
+          if (!hasNativeDrawer()) sync()
         }, 400)
       }
       document.addEventListener('click', onSidebarClick, true)
@@ -2611,6 +2645,7 @@ html[data-dru-mobile] textarea,html[data-dru-mobile] input:not([type="checkbox"]
       // On a phone the IME's Enter should insert a newline, not send the message. Intercept the
       // plain Enter inside the chat textbox; Shift/Ctrl+Enter and IME composition are untouched.
       const onComposerKeydown = (event) => {
+        if (document.documentElement.hasAttribute('data-platform')) return
         if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) return
         if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
         const target = event.target
@@ -2686,9 +2721,11 @@ html[data-dru-mobile] textarea,html[data-dru-mobile] input:not([type="checkbox"]
         document.removeEventListener('focusout', onComposerFocusOut, true)
         document.removeEventListener('pointerdown', onOutsidePointer, true)
         clearInterval(petWhaleWatch)
+        if (closeTimer) clearTimeout(closeTimer)
         ensureBackdrop(false)
         root.classList.remove('dru-drawer-open', 'dru-right-open', 'dru-keyboard-open')
         root.removeAttribute('data-dru-mobile')
+        root.removeAttribute('data-dru-native-shell')
         darkScheme.removeEventListener?.('change', syncLauncherLogo)
         launcher.remove()
         statusBar.remove()

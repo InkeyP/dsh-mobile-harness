@@ -72,27 +72,29 @@
 ### 0. 你需要
 
 - 一台跑着 DSH 的电脑（Windows / macOS / Linux；本项目在 Windows 11 上开发与实测）
-- DSH ≥ 0.2.1-rc.3，Node ≥ 22
+- DSH ≥ 0.2.1-rc.3（已适配 DSH Desktop `0.2.3-alpha.4+`），Node ≥ 22
 - 一个浏览器（手机、平板、另一台电脑都行）；想用相机扫码再准备一台 Android 8.0+
 
 ### 1. 装插件
 
-**方式 A：npm（最快）**
+**方式 A：从本仓库源码安装（推荐，含 DSH 0.2.3+ 适配）**
+
+```bash
+git clone https://github.com/InkeyP/dsh-mobile-harness.git
+cd dsh-mobile-harness
+node scripts/install-plugin.mjs --profile desktop   # 换成你的 profile 名字
+dsh plugin --profile desktop install                # 或进入 ~/.dsh/profiles/desktop 运行 pnpm install
+```
+
+脚本会往 profile 的 `package.json` 里写一条 `file:` 依赖和一个 bundle 条目，重复跑是幂等的。
+
+> 注：本二开版本针对 DSH Desktop `0.2.3-alpha.4+` 适配了 `ConnectionAuthentication` + `Peer` 内部鉴权、Cordis 4 严格注入、`sec-fetch-site` 代理剥离、原生响应式抽屉兼容以及新版 `dsh.client` 清单（详见 [CHANGELOG.md](CHANGELOG.md)）。
+
+**方式 B：npm（上游原版，适用于旧版 DSH 0.2.1-rc.3 ~ 0.2.2）**
 
 ```bash
 dsh plugin --profile desktop add dsh-mobile-harness
 ```
-
-**方式 B：一键脚本（从仓库）**
-
-```bash
-git clone https://github.com/afeack/dsh-mobile-harness.git
-cd dsh-mobile-harness
-node scripts/install-plugin.mjs --profile desktop   # 换成你的 profile 名字
-cd ~/.dsh/profiles/desktop && pnpm install
-```
-
-脚本会往 profile 的 `package.json` 里写一条依赖和一个 bundle 条目，重复跑是幂等的。
 
 **方式 C：手动改 profile**
 

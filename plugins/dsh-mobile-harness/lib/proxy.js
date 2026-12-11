@@ -244,9 +244,14 @@ export class GatewayProxy {
    * @param {number|undefined} status upstream status
    * @returns {string|null}
    */
-  cachePolicy(path, status) {
+  cachePolicy(path, status, search = '', upstreamCacheControl = '') {
     if (status !== 200) return null
-    if (/^\/(assets|plugins)\//.test(path)) return 'public, max-age=31536000, immutable'
+    if (/^\/assets\//.test(path)) return 'public, max-age=31536000, immutable'
+    if (/^\/plugins\//.test(path)) {
+      const hasRev = /(?:^|[?&])rev=/.test(String(search || ''))
+      const hasImmutable = /\bimmutable\b/i.test(String(upstreamCacheControl || ''))
+      return hasRev || hasImmutable ? 'public, max-age=31536000, immutable' : null
+    }
     if (path === '/manifest.webmanifest' || path === '/favicon.svg') return 'public, max-age=86400'
     return null
   }
@@ -1152,7 +1157,7 @@ export class GatewayProxy {
         this.options.log?.(`gateway tls setup failed: ${String(error)}`)
         return null
       }
-      server.on('upgrade', (req, socket) => this.handleUpgrade(req, socket))
+      server.on('upgrade', (req, socket, head) => this.handleUpgrade(req, socket, head))
       server.on('connection', (socket) => {
         try { socket.setNoDelay(true) } catch { /* ignore */ }
         this.sockets.add(socket)
@@ -1195,6 +1200,9 @@ export class GatewayProxy {
     delete headers.origin
     delete headers.referer
     delete headers.authorization
+    delete headers['sec-fetch-site']
+    delete headers['sec-fetch-mode']
+    delete headers['sec-fetch-dest']
     // A navigation may be rewritten on the way back (injectViewport), and a compressed body
     // cannot be rewritten without inflating it first, so ask for identity on navigations only.
     if (/text\/html/i.test(String(req.headers.accept || ''))) headers['accept-encoding'] = 'identity'
@@ -1323,7 +1331,7 @@ export class GatewayProxy {
         if (retryable && (upstreamRes.statusCode === 401 || upstreamRes.statusCode === 403)) {
           upstreamRes.resume()
           Promise.resolve()
-            .then(() => this.options.getDshCookie?.())
+            .then(() => this.options.getDshCookie?.(true))
             .then((cookie) => {
               if (cookie && cookie !== this.dshCookie) {
                 this.dshCookie = cookie
@@ -1343,9 +1351,13 @@ export class GatewayProxy {
         let headers = upstreamRes.headers
         if (device?.isNew) headers = GatewayProxy.withCookie(headers, this.deviceCookieValue(device.id))
         let path = req.url ?? '/'
+        let search = ''
         const queryAt = path.indexOf('?')
-        if (queryAt !== -1) path = path.slice(0, queryAt)
-        const cacheControl = this.cachePolicy(path, upstreamRes.statusCode)
+        if (queryAt !== -1) {
+          search = path.slice(queryAt)
+          path = path.slice(0, queryAt)
+        }
+        const cacheControl = this.cachePolicy(path, upstreamRes.statusCode, search, upstreamRes.headers['cache-control'])
         if (cacheControl && req.method !== 'POST') headers = { ...headers, 'cache-control': cacheControl }
         const ua = String(req.headers['user-agent'] || '')
         // A phone that picked its own layout wins over the global default.
@@ -1392,7 +1404,7 @@ export class GatewayProxy {
     req.pipe(upstream)
   }
 
-  handleUpgrade(req, socket) {
+  handleUpgrade(req, socket, head) {
     try {
       if (!this.authorizeSession(req)) {
         socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
@@ -1460,7 +1472,7 @@ export class GatewayProxy {
           if (current.size === 0) this.sessionSockets.delete(session.id)
         })
       }
-      this.connectUpgrade(req, socket, release, 0)
+      this.connectUpgrade(req, socket, head, release, 0)
     } catch (error) {
       this.options.log?.(`gateway upgrade failed: ${String(error)}`)
       socket.destroy()
@@ -1468,7 +1480,7 @@ export class GatewayProxy {
   }
 
   /** Relays a WebSocket handshake, refreshing the DSH cookie once if upstream answers 401/403. */
-  connectUpgrade(req, socket, release, attempt) {
+  connectUpgrade(req, socket, upgradeHead, release, attempt) {
     const upstreamSocket = net.connect(this.options.upstreamPort, this.options.upstreamHost, () => {
       const headers = this.upstreamHeaders(req)
       const lines = [`${req.method} ${req.url} HTTP/1.1`]
@@ -1476,6 +1488,7 @@ export class GatewayProxy {
         lines.push(`${name}: ${Array.isArray(value) ? value.join(', ') : value}`)
       }
       upstreamSocket.write(`${lines.join('\r\n')}\r\n\r\n`)
+      if (upgradeHead && upgradeHead.length > 0) upstreamSocket.write(upgradeHead)
     })
     try { upstreamSocket.setNoDelay(true) } catch { /* ignore */ }
     upstreamSocket.setTimeout(20000)
@@ -1490,12 +1503,12 @@ export class GatewayProxy {
       if (attempt === 0 && /^HTTP\/1\.[01] (401|403)/.test(head)) {
         upstreamSocket.destroy()
         Promise.resolve()
-          .then(() => this.options.getDshCookie?.())
+          .then(() => this.options.getDshCookie?.(true))
           .then((cookie) => {
             if (cookie && cookie !== this.dshCookie) {
               this.dshCookie = cookie
               this.options.log?.('gateway: refreshed DSH session after WebSocket 401, retrying')
-              this.connectUpgrade(req, socket, release, 1)
+              this.connectUpgrade(req, socket, upgradeHead, release, 1)
               return
             }
             socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
